@@ -22,6 +22,17 @@ def main() -> int:
     if not os.path.isfile(SOURCE):
         print(f"missing baked image: {SOURCE}", file=sys.stderr)
         return 1
+    # Gate: whole PNG, 1024x1024, at most 1 MiB, checked before copying.
+    with open(SOURCE, "rb") as fh:
+        header = fh.read(24)
+    if header[:8] != b"\x89PNG\r\n\x1a\n" or len(header) < 24:
+        print("baked image is not a PNG", file=sys.stderr)
+        return 1
+    width = int.from_bytes(header[16:20], "big")
+    height = int.from_bytes(header[20:24], "big")
+    if (width, height) != (1024, 1024) or os.path.getsize(SOURCE) > 1048576:
+        print(f"baked image off gate: {width}x{height}", file=sys.stderr)
+        return 1
     # Grader path first, local fallback second; never overwrite the source.
     candidates = ["/output/entry.png", os.path.join(HERE, "output", "entry.png")]
     last_error = None
